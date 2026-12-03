@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accident Risk Zone Analyzer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  *{box-sizing:border-box} body{margin:0;font:14px/1.4 system-ui,sans-serif;display:flex;height:100vh;color:#1b1f23}
+  #side{width:430px;overflow:auto;padding:14px;border-right:1px solid #ddd;background:#fafafa}
+  #map{flex:1}
+  h1{font-size:18px;margin:0 0 8px} h2{font-size:14px;margin:16px 0 6px}
+  label{display:block;margin:6px 0 2px;font-weight:600}
+  input[type=number],textarea{width:100%;padding:6px;border:1px solid #bbb;border-radius:4px;font:inherit}
+  textarea{height:90px} .row{display:flex;gap:6px} .row>*{flex:1}
+  button{padding:8px 12px;border:0;border-radius:4px;background:#0b5fff;color:#fff;font:inherit;cursor:pointer}
+  button.secondary{background:#e6e8eb;color:#1b1f23} button:disabled{opacity:.5}
+  .zone{border:1px solid #ddd;border-left:6px solid #999;background:#fff;border-radius:4px;padding:8px;margin:8px 0;cursor:pointer}
+  .zone.High{border-left-color:#d93025}.zone.Medium{border-left-color:#f29900}.zone.Low{border-left-color:#1e8e3e}
+  .tag{display:inline-block;padding:0 6px;border-radius:9px;color:#fff;font-size:12px}
+  .tag.High{background:#d93025}.tag.Medium{background:#f29900}.tag.Low{background:#1e8e3e}
+  .bar{background:#e6e8eb;border-radius:3px;height:10px}.bar>i{display:block;height:10px;background:#0b5fff;border-radius:3px}
+  .small{font-size:12px;color:#555} pre{white-space:pre-wrap;background:#f0f0f0;padding:6px;font-size:12px;border-radius:4px}
+  .warn{background:#fff4e5;border:1px solid #f29900;padding:6px;border-radius:4px;font-size:12px}
+  details{margin-top:6px}
+</style>
+</head>
+<body>
+<div id="side">
+  <h1>Accident Risk Zone Analyzer</h1>
+  <div class="small">Finds high-risk zones within a radius of your location from news, traffic reports and any data you provide.</div>
+
+  <h2>1. Location</h2>
+  <div class="row"><button id="btnPreset">BMSIT Yelahanka</button><button id="btnLoc" class="secondary">Use my location</button><button class="secondary" id="btnMap">Pick on map</button></div>
+  <div class="row"><div><label>Latitude</label><input type="number" id="lat" step="any"></div>
+  <div><label>Longitude</label><input type="number" id="lon" step="any"></div>
+  <div><label>Radius (km)</label><input type="number" id="rad" value="10" min="1" max="25"></div></div>
+
+  <h2>2. Data (all optional)</h2>
+  <label>Paste anything: sentences, paragraphs, news text, table rows</label>
+  <textarea id="txt" placeholder="e.g. Two killed after a truck hit a bike near Silk Board Junction at 11 pm in heavy fog."></textarea>
+  <label>Upload files (CSV, Excel .xlsx, JSON/GeoJSON, TXT, HTML)</label>
+  <input type="file" id="files" multiple>
+  <label>Web pages / report URLs (one per line)</label>
+  <textarea id="urls" style="height:50px" placeholder="https://... traffic police report, news article, CSV link"></textarea>
+  <label><input type="checkbox" id="bundled" checked> Use bundled Bengaluru (Yelahanka area) dataset collected from news / traffic-police reports</label>
+  <label><input type="checkbox" id="web" checked> Collect from news websites automatically</label>
+  <label><input type="checkbox" id="demo"> Add synthetic DEMO incidents (to try the app)</label>
+  <p><button id="go">Analyze</button> <span id="status" class="small"></span></p>
+
+  <div id="results"></div>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS = {High:'#d93025', Medium:'#f29900', Low:'#1e8e3e'};
+let map, layer, centerMarker, radiusCircle, pickMode = false, lastResult = null;
+
+map = L.map('map').setView([20.59, 78.96], 5);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+layer = L.layerGroup().addTo(map);
+
+function setCenter(lat, lon) {
+  $('lat').value = (+lat).toFixed(6); $('lon').value = (+lon).toFixed(6);
+  if (centerMarker) map.removeLayer(centerMarker);
+  if (radiusCircle) map.removeLayer(radiusCircle);
+  centerMarker = L.marker([lat, lon]).addTo(map).bindTooltip('You');
+  radiusCircle = L.circle([lat, lon], {radius: (+$('rad').value || 10) * 1000, color: '#0b5fff', weight: 1, fillOpacity: 0.03}).addTo(map);
+  map.fitBounds(radiusCircle.getBounds());
+}
+$('btnLoc').onclick = () => {
+  if (!navigator.geolocation) return alert('Geolocation not supported. Enter coordinates manually.');
+  $('status').textContent = 'Requesting location...';
+  navigator.geolocation.getCurrentPosition(
+    p => { setCenter(p.coords.latitude, p.coords.longitude); $('status').textContent = 'Location set (±' + Math.round(p.coords.accuracy) + ' m)'; },
+    e => { $('status').textContent = 'Location denied/unavailable: ' + e.message + '. Enter coordinates or pick on map.'; },
+    {enableHighAccuracy: true, timeout: 15000});
+};
+$('btnMap').onclick = () => { pickMode = true; $('status').textContent = 'Click on the map to set your location'; };
+map.on('click', e => { if (pickMode) { pickMode = false; setCenter(e.latlng.lat, e.latlng.lng); $('status').textContent = ''; } });
+// Default centre: BMSIT, Avalahalli, Yelahanka, Bengaluru (approximate; adjust via map click or coordinates)
+const DEFAULT_CENTER = [13.1344, 77.5686];
+$('btnPreset').onclick = () => setCenter(...DEFAULT_CENTER);
+setCenter(...DEFAULT_CENTER);
+$('rad').onchange = () => { if ($('lat').value) setCenter(+$('lat').value, +$('lon').value); };
+
+const readFile = f => new Promise(res => {
+  const r = new FileReader();
+  r.onload = () => res({name: f.name, data: r.result.split(',')[1]});
+  r.readAsDataURL(f);
+});
+
+$('go').onclick = async () => {
+  if (!$('lat').value || !$('lon').value) return alert('Set your location first.');
+  $('go').disabled = true; $('status').textContent = 'Collecting and analyzing (can take 1-2 minutes)...';
+  try {
+    const files = await Promise.all([...$('files').files].map(readFile));
+    const body = {lat: +$('lat').value, lon: +$('lon').value, radius_km: +$('rad').value || 10,
+      texts: [$('txt').value], files, urls: $('urls').value.split('\n').map(s => s.trim()).filter(Boolean),
+      use_web: $('web').checked, use_bundled: $('bundled').checked, use_demo: $('demo').checked};
+    const r = await fetch('/api/analyze', {method: 'POST', body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    lastResult = j; render(j); $('status').textContent = 'Done';
+  } catch (e) { $('status').textContent = 'Error: ' + e.message; }
+  $('go').disabled = false;
+};
+
+function render(d) {
+  layer.clearLayers();
+  d.incidents.forEach(i => L.circleMarker([i.lat, i.lon], {radius: 3, color: '#444', weight: 1, fillOpacity: .7})
+    .bindTooltip(esc(i.place || 'incident') + (i.fatalities ? ' (fatal)' : '')).addTo(layer));
+  const markers = [];
+  d.zones.forEach(z => {
+    const c = L.circle([z.lat, z.lon], {radius: Math.max(z.radius_m, 120), color: COLORS[z.level], fillColor: COLORS[z.level], fillOpacity: .3, weight: 2})
+      .bindPopup(popup(z)).addTo(layer);
+    markers.push(c); z._layer = c;
+  });
+  const c = d.counts, maxF = Math.max(1, ...d.factor_stats.map(f => f[1]));
+  let h = `<h2>Summary</h2><div>${c.reports} reports · ${c.located} located in radius · ${c.fatalities} deaths · ${c.injured} injured · ${d.zones.length} zones</div>`;
+  if (!d.zones.length) h += `<div class="warn">No located incidents. Add data (paste/upload/URLs), enable news collection with internet, or try the demo toggle.</div>`;
+  if (c.unlocated) h += `<div class="small">${c.unlocated} reports had no resolvable location (still counted in factors).</div>`;
+  h += `<button class="secondary" onclick="exportCsv()">Download zones (CSV)</button>`;
+  h += `<h2>High-risk zones (ranked)</h2>`;
+  d.zones.slice(0, 30).forEach((z, k) => {
+    h += `<div class="zone ${z.level}" onclick="focusZone(${k})"><b>#${z.rank} ${esc(z.places[0] || 'Zone')}</b>
+      <span class="tag ${z.level}">${z.level}</span> <span class="small">confidence ${Math.round(z.confidence * 100)}%</span><br>
+      <span class="small">${z.lat.toFixed(5)}, ${z.lon.toFixed(5)} · ${z.incidents} incidents · ${z.fatalities} deaths · ${z.injured} injured</span><br>
+      <span class="small">${z.top_factors.map(f => esc(f[0])).join(', ') || 'factors unknown'}</span>
+      ${z.peak_hours ? `<br><span class="small">Peak: ${esc(z.peak_hours)}</span>` : ''}</div>`;
+  });
+  h += `<h2>Contributing factors</h2>`;
+  d.factor_stats.forEach(f => h += `<div class="small">${esc(f[0])} (${f[1]})</div><div class="bar"><i style="width:${100 * f[1] / maxF}%"></i></div>`);
+  h += `<details><summary>Processing log</summary><pre>${esc(d.log.join('\n'))}</pre></details>`;
+  $('results').innerHTML = h;
+  if (markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.3));
+}
+function popup(z) {
+  return `<b>#${z.rank} ${esc(z.places[0] || 'Zone')} - ${z.level}</b><br>${z.incidents} incidents, ${z.fatalities} deaths, ${z.injured} injured<br>` +
+    z.top_factors.map(f => esc(f[0]) + ' (' + f[1] + ')').join('<br>') +
+    '<hr>' + z.evidence.map(e => '• ' + esc(e.text) + ' <i>[' + esc(e.source) + (e.date ? ' ' + esc(e.date) : '') + ']</i>').join('<br>') +
+    `<hr><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${z.lat},${z.lon}">Open in Google Maps</a>`;
+}
+function focusZone(k) { const z = lastResult.zones[k]; map.setView([z.lat, z.lon], 16); z._layer.openPopup(); }
+function exportCsv() {
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = [['rank','level','latitude','longitude','radius_m','incidents','fatalities','injured','confidence','peak_hours','places','top_factors']];
+  lastResult.zones.forEach(z => rows.push([z.rank, z.level, z.lat, z.lon, Math.round(z.radius_m), z.incidents, z.fatalities, z.injured, z.confidence, z.peak_hours, z.places.join('; '), z.top_factors.map(f => f[0]).join('; ')]));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(q).join(',')).join('\n')], {type: 'text/csv'}));
+  a.download = 'high_risk_zones.csv'; a.click();
+}
+</script>
+</body>
+</html>
