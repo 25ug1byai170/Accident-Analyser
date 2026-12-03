@@ -81,7 +81,7 @@ class Geocoder:
             cache[key] = self.area_hint
             _save()
         except Exception:
-            self.offline = True
+            pass  # area name unavailable; place searches are still attempted
         return self.area_hint
 
     def city_name(self):

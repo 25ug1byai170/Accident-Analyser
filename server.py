@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Accident Risk Zone Analyzer - local web server (Python standard library only).
 
-Run:  python3 server.py [--port 8000]
+Run:  python3 server.py [--port 8000]   (Windows: python server.py, or double-click run.bat)
 Open: http://localhost:8000
 """
 import argparse
@@ -9,7 +9,9 @@ import base64
 import json
 import os
 import sys
+import threading
 import traceback
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from riskzones import analyzer, collector, demo, extractor
@@ -27,6 +29,9 @@ def analyze(req):
     log = []
     geo = Geocoder(lat, lon, radius_km)
     area = geo.reverse_area()
+    if not area and str(req.get("area_name", "")).strip():
+        area = geo.area_hint = str(req["area_name"]).strip()[:120]
+        log.append("reverse geocoding failed; using area name you entered")
     log.append("study area: %s" % (area or "unknown (offline?)"))
     records = []
 
@@ -106,10 +111,34 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("%s\n" % (fmt % args))
 
 
-if __name__ == "__main__":
+def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--no-browser", action="store_true", help="do not open the browser automatically")
     a = ap.parse_args()
-    print("Open http://%s:%d" % (a.host, a.port))
-    ThreadingHTTPServer((a.host, a.port), Handler).serve_forever()
+    if sys.version_info < (3, 7):
+        sys.exit("Python 3.7 or newer is required (found %s)" % sys.version.split()[0])
+    httpd = None
+    for port in [a.port] + list(range(a.port + 1, a.port + 11)):
+        try:
+            httpd = ThreadingHTTPServer((a.host, port), Handler)
+            break
+        except OSError:
+            print("Port %d is busy, trying %d" % (port, port + 1))
+    if httpd is None:
+        sys.exit("No free port found. Run with --port <number>.")
+    url = "http://%s:%d" % ("localhost" if a.host in ("127.0.0.1", "0.0.0.0") else a.host, httpd.server_port)
+    print("Accident Risk Zone Analyzer is running.")
+    print("Open this address in your browser: %s" % url)
+    print("Keep this window open while using the app. Press Ctrl+C to stop.")
+    if not a.no_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("Stopped.")
+
+
+if __name__ == "__main__":
+    main()

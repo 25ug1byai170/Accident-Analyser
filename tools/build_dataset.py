@@ -1,7 +1,7 @@
 """Builds data/bengaluru_yelahanka_collected.csv from reports gathered on 2026-12-03.
 Each row is a paraphrase of a published news / traffic-police statistic with its source link.
 Dates are the article publication dates (epoch ms from the search index) unless stated.
-Coordinates are intentionally absent: the app geocodes `location` with OpenStreetMap on first run.
+The app geocodes `location` with OpenStreetMap; approx_lat/approx_lon are a fallback.
 """
 import csv
 from datetime import datetime, timezone
@@ -94,8 +94,30 @@ for place in ["Yelahanka IAF", "Yelahanka Cafe Day", "Palanahalli Gate", "Betta 
                  "Listed by authorities as one of 11 high-risk black spots on International Airport Road. No casualty figures published in the source; speed limit set at 80 km/h.",
                  BM, "https://bangaloremirror.indiatimes.com/bangalore/others/on-a-dangerous-road/articleshow/111969110.cms"))
 
+# Approximate coordinates (manual estimates, accuracy roughly 0.3-1 km). Used only when the
+# app cannot geocode `location` with OpenStreetMap at run time.
+APPROX = {
+    "Vidyashilpa Cross": (13.1160, 77.6050), "Yelahanka Dairy Circle": (13.0990, 77.5880),
+    "Kogilu Junction": (13.1030, 77.6060), "Kogilu Cross": (13.1030, 77.6060),
+    "Jakkur Aerodrome": (13.0730, 77.5990), "Jakkur Aerodrome Road": (13.0730, 77.5990),
+    "Jakkur Flyover": (13.0780, 77.6040), "Jakkur": (13.0760, 77.6030),
+    "Yelahanka": (13.1007, 77.5963), "Major Sandeep Unnikrishnan Road": (13.0930, 77.5740),
+    "Doddaballapur Road": (13.1180, 77.5800), "Yelahanka New Town": (13.0990, 77.5780),
+    "Rajanukunte Road": (13.1500, 77.5620), "Kodigehalli": (13.0570, 77.5950),
+    "Kodigehalli Junction": (13.0570, 77.5950), "Byatarayanapura Junction": (13.0640, 77.5960),
+    "Yelahanka Air Force Station": (13.1200, 77.6070), "Yelahanka IAF": (13.1200, 77.6070),
+    "Yelahanka flyover": (13.0950, 77.6000), "Bagalur Road": (13.1100, 77.6400),
+    "Chikkajala": (13.1640, 77.6220), "Manchappanahalli": (13.1720, 77.6250),
+    "Judicial Layout": (13.0840, 77.5850), "Yelahanka Cafe Day": (13.1270, 77.6100),
+    "Palanahalli Gate": (13.1850, 77.6400), "Betta Halasuru Gate": (13.2050, 77.6450),
+    "Hunasamaranahalli Gate": (13.1550, 77.6200),
+}
+
 with open("data/bengaluru_yelahanka_collected.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
-    w.writerow(["date", "location", "killed", "injured", "incident_count", "description", "publisher", "url"])
-    w.writerows(rows)
+    w.writerow(["date", "location", "killed", "injured", "incident_count", "description", "publisher", "url",
+                "approx_lat", "approx_lon"])
+    for row in rows:
+        lat, lon = APPROX[row[1].split(",")[0].strip()]
+        w.writerow(list(row) + [lat, lon])
 print(len(rows), "rows written")

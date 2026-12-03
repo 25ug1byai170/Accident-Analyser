@@ -48,7 +48,7 @@ def dedupe(records):
 
 def locate(records, geocoder, center, radius_m, log):
     """Fill coordinates by geocoding place strings; keep only incidents inside the radius."""
-    located, unlocated, outside = [], [], 0
+    located, unlocated, outside, approx = [], [], 0, 0
     for r in records:
         if r["lat"] is not None and valid_coord(r["lat"], r["lon"]):
             pass
@@ -61,6 +61,10 @@ def locate(records, geocoder, center, radius_m, log):
                     r["lat"], r["lon"] = pt
                     r["place"] = cand
                     break
+        if r["lat"] is None and r.get("approx"):
+            r["lat"], r["lon"] = r["approx"]
+            r["place"] = (r.get("place_candidates") or [""])[0]
+            approx += 1
         if r["lat"] is None:
             unlocated.append(r)
             continue
@@ -69,6 +73,8 @@ def locate(records, geocoder, center, radius_m, log):
             continue
         r.setdefault("place", (r.get("place_candidates") or [""])[0])
         located.append(r)
+    if approx:
+        log.append("%d incidents used approximate bundled coordinates (geocoding unavailable)" % approx)
     log.append("located %d incidents inside radius, %d outside radius, %d could not be placed"
                % (len(located), outside, len(unlocated)))
     return located, unlocated

@@ -4,7 +4,21 @@ Finds high-risk road accident zones within ~10 km of your location.
 Pure Python 3.8+ standard library: no installs.
 
 ## Run
-    python3 server.py          # then open http://localhost:8000
+Needs Python 3.7+ (no packages to install) and internet for the map and live data.
+
+- **Windows:** double-click `run.bat`, or run `python server.py` in this folder.
+- **macOS / Linux:** `./run.sh` or `python3 server.py`.
+
+The browser opens automatically at http://localhost:8000. If port 8000 is busy, the next free port is
+used and printed in the terminal. Keep the terminal window open while using the app.
+Do not open `static/index.html` directly; it only works through the server.
+
+### If it does not open
+- `python3` not found on Windows: use `python server.py` or `py server.py`, or install Python from python.org
+  and tick "Add python.exe to PATH".
+- Browser did not open: copy the address printed in the terminal into your browser.
+- Map area is blank: the map library loads from unpkg.com and needs internet.
+- No zones shown: open "Processing log" under the results to see what failed.
 
 1. Click **Use my location** (browser asks permission) or enter lat/lon / pick on map.
 2. Optionally paste text, upload CSV / Excel (.xlsx) / JSON / GeoJSON / TXT / HTML, or add URLs.
@@ -15,7 +29,8 @@ Pure Python 3.8+ standard library: no installs.
 `data/bengaluru_yelahanka_collected.csv` holds 30 sourced records for the Yelahanka / BMSIT area
 (news incidents plus traffic-police black-spot statistics). It loads automatically; see `data/SOURCES.md`.
 The default centre is BMSIT, Avalahalli (about 13.1344 N, 77.5686 E).
-Place names are converted to coordinates on the first run (needs internet, results are cached).
+Place names are converted to coordinates with OpenStreetMap (cached). If that fails, built-in approximate
+coordinates (about 0.3-1 km accuracy) are used so the map still shows the zones.
 
 ## How it works
 - `extractor.py`: reads any input. Tables use column-name detection; free text is split into incidents, then

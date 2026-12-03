@@ -227,6 +227,7 @@ def records_from_text(text, source="text"):
 
 # ---------------------------------------------------------------- tabular
 _COLS = {
+    "approx_lat": r"^approx_?lat$", "approx_lon": r"^approx_?lon$",
     "lat": r"^(lat|latitude|y|lat_deg)$", "lon": r"^(lon|lng|long|longitude|x|lon_deg)$",
     "killed": r"kill|fatal|death|dead|died|deceased",
     "injured": r"injur|grievous|hurt|hospital|wound",
@@ -303,6 +304,12 @@ def records_from_rows(rows, source="table", area_hint=""):
         for h in cols["count"][:1]:
             cnt = _num(r.get(h)) or 1
         rec = make_record(blob + ".", source, lat, lon, kill, inj, date, hour, places=place_vals, count=cnt)
+        try:
+            alat, alon = float(r.get(cols["approx_lat"][0])), float(r.get(cols["approx_lon"][0]))
+            if valid_coord(alat, alon):
+                rec["approx"] = (alat, alon)
+        except (IndexError, TypeError, ValueError):
+            pass
         for h in cols["url"][:1]:
             rec["link"] = str(r.get(h) or "")
         out.append(rec)

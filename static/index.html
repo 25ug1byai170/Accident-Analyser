@@ -36,6 +36,9 @@
   <div><label>Longitude</label><input type="number" id="lon" step="any"></div>
   <div><label>Radius (km)</label><input type="number" id="rad" value="10" min="1" max="25"></div></div>
 
+  <label>Area name (used for news search if automatic detection fails)</label>
+  <input type="text" id="area" value="Yelahanka, Bengaluru, Karnataka" style="width:100%;padding:6px;border:1px solid #bbb;border-radius:4px;font:inherit">
+
   <h2>2. Data (all optional)</h2>
   <label>Paste anything: sentences, paragraphs, news text, table rows</label>
   <textarea id="txt" placeholder="e.g. Two killed after a truck hit a bike near Silk Board Junction at 11 pm in heavy fog."></textarea>
@@ -53,6 +56,18 @@
 <div id="map"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+if (location.protocol === 'file:') {
+  document.body.innerHTML = '<div style="padding:30px;font:16px system-ui"><h2>Start the app through the server</h2>' +
+    '<p>This page was opened directly as a file, so it cannot run the analysis.</p>' +
+    '<p>In the project folder run <code>python server.py</code> (or <code>python3 server.py</code>, or double-click <code>run.bat</code> on Windows), then open <a href="http://localhost:8000">http://localhost:8000</a>.</p></div>';
+  throw new Error('opened as file');
+}
+if (typeof L === 'undefined') {
+  document.getElementById('map').innerHTML = '<div style="padding:30px;font:15px system-ui">The map library could not be downloaded (no internet, or unpkg.com is blocked). Check your connection and reload.</div>';
+  throw new Error('Leaflet not loaded');
+}
+</script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -100,8 +115,10 @@ $('go').onclick = async () => {
     const files = await Promise.all([...$('files').files].map(readFile));
     const body = {lat: +$('lat').value, lon: +$('lon').value, radius_km: +$('rad').value || 10,
       texts: [$('txt').value], files, urls: $('urls').value.split('\n').map(s => s.trim()).filter(Boolean),
-      use_web: $('web').checked, use_bundled: $('bundled').checked, use_demo: $('demo').checked};
-    const r = await fetch('/api/analyze', {method: 'POST', body: JSON.stringify(body)});
+      area_name: $('area').value, use_web: $('web').checked, use_bundled: $('bundled').checked, use_demo: $('demo').checked};
+    let r;
+    try { r = await fetch('/api/analyze', {method: 'POST', body: JSON.stringify(body)}); }
+    catch (e) { throw new Error('cannot reach the server. Is "python server.py" still running?'); }
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.statusText);
     lastResult = j; render(j); $('status').textContent = 'Done';
