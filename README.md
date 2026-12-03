@@ -25,6 +25,14 @@ Do not open `static/index.html` directly; it only works through the server.
 3. Leave **Collect from news websites** on to pull Google News + Bing News results and article text for your area.
 4. Click **Analyze**. Zones are ranked on the map and in the list; download them as CSV.
 
+## Use it online (no install)
+**https://25ug1byai170.github.io/Accident-Analyser/**
+
+Open the link and the map loads with the Yelahanka / BMSIT analysis. The website version (`docs/`) runs entirely
+in the browser: bundled dataset, pasted text, uploaded CSV / Excel / JSON / GeoJSON / TXT / HTML, location lookup
+via OpenStreetMap, and recent headlines from the GDELT news index. The Python version below adds Google / Bing News
+and full-article reading, which browsers cannot do directly.
+
 ## Bundled data (no dataset needed)
 `data/bengaluru_yelahanka_collected.csv` holds 30 sourced records for the Yelahanka / BMSIT area
 (news incidents plus traffic-police black-spot statistics). It loads automatically; see `data/SOURCES.md`.
