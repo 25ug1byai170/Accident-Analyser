@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accident Risk Zone Analyzer - Yelahanka, Bengaluru</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  *{box-sizing:border-box} body{margin:0;font:14px/1.4 system-ui,sans-serif;display:flex;height:100vh;color:#1b1f23}
+  #side{width:430px;overflow:auto;padding:14px;border-right:1px solid #ddd;background:#fafafa}
+  #map{flex:1;min-height:300px}
+  @media (max-width:800px){body{flex-direction:column;height:auto}#side{width:100%;border-right:0}#map{height:60vh;flex:none}}
+  h1{font-size:18px;margin:0 0 8px} h2{font-size:14px;margin:16px 0 6px}
+  label{display:block;margin:6px 0 2px;font-weight:600}
+  input[type=number],input[type=text],textarea{width:100%;padding:6px;border:1px solid #bbb;border-radius:4px;font:inherit}
+  textarea{height:90px} .row{display:flex;gap:6px;flex-wrap:wrap} .row>*{flex:1}
+  button{padding:8px 12px;border:0;border-radius:4px;background:#0b5fff;color:#fff;font:inherit;cursor:pointer}
+  button.secondary{background:#e6e8eb;color:#1b1f23} button:disabled{opacity:.5}
+  .zone{border:1px solid #ddd;border-left:6px solid #999;background:#fff;border-radius:4px;padding:8px;margin:8px 0;cursor:pointer}
+  .zone.High{border-left-color:#d93025}.zone.Medium{border-left-color:#f29900}.zone.Low{border-left-color:#1e8e3e}
+  .tag{display:inline-block;padding:0 6px;border-radius:9px;color:#fff;font-size:12px}
+  .tag.High{background:#d93025}.tag.Medium{background:#f29900}.tag.Low{background:#1e8e3e}
+  .bar{background:#e6e8eb;border-radius:3px;height:10px}.bar>i{display:block;height:10px;background:#0b5fff;border-radius:3px}
+  .small{font-size:12px;color:#555} pre{white-space:pre-wrap;background:#f0f0f0;padding:6px;font-size:12px;border-radius:4px}
+  .warn{background:#fff4e5;border:1px solid #f29900;padding:6px;border-radius:4px;font-size:12px;margin:6px 0}
+  .chk{font-weight:400}
+</style>
+</head>
+<body>
+<div id="side">
+  <h1>Accident Risk Zone Analyzer</h1>
+  <div class="small">Ranks road-accident high-risk zones within a radius, using sourced news and traffic-police reports plus any data you add. Runs entirely in your browser.</div>
+
+  <h2>1. Location</h2>
+  <div class="row"><button id="btnPreset">BMSIT Yelahanka</button><button id="btnLoc" class="secondary">Use my location</button><button class="secondary" id="btnMap">Pick on map</button></div>
+  <div class="row"><div><label>Latitude</label><input type="number" id="lat" step="any"></div>
+  <div><label>Longitude</label><input type="number" id="lon" step="any"></div>
+  <div><label>Radius (km)</label><input type="number" id="rad" value="10" min="1" max="25"></div></div>
+  <label>Area name (used for news search)</label>
+  <input type="text" id="area" value="Yelahanka, Bengaluru, Karnataka">
+
+  <h2>2. Data</h2>
+  <label class="chk"><input type="checkbox" id="bundled" checked> Bundled Yelahanka dataset (30 sourced reports) <a href="data/SOURCES.md" target="_blank">sources</a></label>
+  <label class="chk"><input type="checkbox" id="web" checked> Search recent news online (GDELT)</label>
+  <label class="chk"><input type="checkbox" id="geocode" checked> Look up exact locations online (OpenStreetMap)</label>
+  <label class="chk"><input type="checkbox" id="demo"> Add synthetic DEMO incidents (not real)</label>
+  <label>Paste anything: sentences, paragraphs, news text, table rows</label>
+  <textarea id="txt" placeholder="e.g. Two killed after a truck hit a bike near Kogilu Cross at 11 pm."></textarea>
+  <label>Upload files (CSV, Excel, JSON/GeoJSON, TXT, HTML)</label>
+  <input type="file" id="files" multiple accept=".csv,.tsv,.txt,.json,.geojson,.html,.htm,.xlsx,.xls">
+  <p><button id="go">Analyze</button> <span id="status" class="small"></span></p>
+
+  <div id="results"></div>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
